@@ -15,6 +15,7 @@ import 'game/model/kingdom_side.dart';
 import 'game/model/soldier.dart';
 import 'game/net/online_match_controller.dart';
 import 'game/net/online_room_backend.dart';
+import 'game/update/app_update_service.dart';
 import 'ui/controls_overlay.dart';
 import 'ui/hud_overlay.dart';
 import 'ui/lobby_screen.dart';
@@ -33,7 +34,7 @@ Future<void> main() async {
     DeviceOrientation.landscapeRight,
   ]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  runApp(const LightVsDarkApp(enableAudio: true));
+  runApp(const LightVsDarkApp(enableAudio: true, enableUpdater: true));
 }
 
 /// Root widget for Light vs Dark.
@@ -43,7 +44,9 @@ class LightVsDarkApp extends StatelessWidget {
     this.state,
     this.soundService,
     this.roomBackend,
+    this.updateService,
     this.enableAudio = false,
+    this.enableUpdater = false,
   });
 
   /// Optional injected state for deterministic widget testing (opens battlefield directly).
@@ -55,8 +58,14 @@ class LightVsDarkApp extends StatelessWidget {
   /// Optional injected room backend (tests pass [InMemoryRoomBackend]).
   final OnlineRoomBackend? roomBackend;
 
+  /// Optional injected update service (tests pass a fake [AppUpdateService]).
+  final AppUpdateService? updateService;
+
   /// True in the real app entry so platform audio is skipped in widget tests.
   final bool enableAudio;
+
+  /// True in the real app entry so GitHub API checks are skipped in widget tests.
+  final bool enableUpdater;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +81,9 @@ class LightVsDarkApp extends StatelessWidget {
           : LobbyScreen(
               roomBackend: roomBackend,
               soundService: soundService,
+              updateService: updateService,
               enableAudio: enableAudio,
+              enableUpdater: enableUpdater,
             ),
     );
   }

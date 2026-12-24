@@ -8,20 +8,26 @@ import '../game/net/firebase_room_backend.dart';
 import '../game/net/online_match_controller.dart';
 import '../game/net/online_protocol.dart';
 import '../game/net/online_room_backend.dart';
+import '../game/update/app_update_models.dart';
+import '../game/update/app_update_service.dart';
 import '../main.dart';
 
-/// Landscape title and online room lobby screen.
+/// Landscape title, online room lobby, and in-app updater screen.
 class LobbyScreen extends StatefulWidget {
   const LobbyScreen({
     super.key,
     this.roomBackend,
     this.soundService,
+    this.updateService,
     this.enableAudio = false,
+    this.enableUpdater = false,
   });
 
   final OnlineRoomBackend? roomBackend;
   final SoundService? soundService;
+  final AppUpdateService? updateService;
   final bool enableAudio;
+  final bool enableUpdater;
 
   @override
   State<LobbyScreen> createState() => _LobbyScreenState();
@@ -29,6 +35,7 @@ class LobbyScreen extends StatefulWidget {
 
 class _LobbyScreenState extends State<LobbyScreen> {
   late final OnlineRoomBackend _backend;
+  late final AppUpdateService _updateService;
   final TextEditingController _codeController = TextEditingController();
 
   OnlineMatchController? _controller;
@@ -36,10 +43,129 @@ class _LobbyScreenState extends State<LobbyScreen> {
   bool _isBusy = false;
   String? _errorMessage;
 
+  String _appVersion = AppUpdateConfig.fallbackAppVersion;
+  ReleaseUpdateInfo? _availableUpdate;
+  bool _checkingUpdate = false;
+  bool _downloadingUpdate = false;
+  double _downloadProgress = 0.0;
+  String? _updateStatusMessage;
+
   @override
   void initState() {
     super.initState();
     _backend = widget.roomBackend ?? FirebaseRoomBackend();
+    if (widget.updateService != null) {
+      _updateService = widget.updateService!;
+    } else if (widget.enableUpdater) {
+      _updateService = GitHubAppUpdateService();
+    } else {
+      _updateService = NoopAppUpdateService();
+    }
+    unawaited(_loadVersionAndAutoCheck());
+  }
+
+  Future<void> _loadVersionAndAutoCheck() async {
+    final String version = await _updateService.getCurrentVersion();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _appVersion = version;
+    });
+    await _checkForUpdates(silentOnError: true);
+  }
+
+  Future<void> _checkForUpdates({required bool silentOnError}) async {
+    if (_checkingUpdate || _downloadingUpdate) {
+      return;
+    }
+    setState(() {
+      _checkingUpdate = true;
+      if (!silentOnError) {
+        _errorMessage = null;
+        _updateStatusMessage = 'Checking updates...';
+      }
+    });
+
+    final UpdateCheckResult result = await _updateService.checkForUpdate();
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _checkingUpdate = false;
+      _appVersion = result.currentVersion;
+      if (result.status == UpdateCheckStatus.updateAvailable && result.update != null) {
+        _availableUpdate = result.update;
+        _updateStatusMessage = 'Update v${result.update!.version} ready';
+      } else if (result.status == UpdateCheckStatus.upToDate) {
+        _availableUpdate = null;
+        _updateStatusMessage = 'v${result.currentVersion} · Up to date';
+      } else if (!silentOnError) {
+        _errorMessage = result.errorMessage ?? 'Could not check for updates.';
+        _updateStatusMessage = 'v${result.currentVersion}';
+      } else {
+        _updateStatusMessage = 'v${result.currentVersion}';
+      }
+    });
+  }
+
+  Future<void> _downloadAndInstallUpdate() async {
+    final ReleaseUpdateInfo? update = _availableUpdate;
+    if (update == null || _downloadingUpdate) {
+      return;
+    }
+
+    setState(() {
+      _downloadingUpdate = true;
+      _downloadProgress = 0.0;
+      _errorMessage = null;
+      _updateStatusMessage = 'Downloading 0%...';
+    });
+
+    try {
+      final InstallLaunchResult result = await _updateService.downloadAndInstall(
+        update,
+        onProgress: (double progress) {
+          if (!mounted) {
+            return;
+          }
+          final int pct = (progress * 100).round().clamp(0, 100);
+          setState(() {
+            _downloadProgress = progress;
+            _updateStatusMessage = 'Downloading $pct%...';
+          });
+        },
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _downloadingUpdate = false;
+        if (result == InstallLaunchResult.permissionRequired) {
+          _errorMessage = "Allow 'Install unknown apps' in Settings, then tap Update again.";
+          _updateStatusMessage = 'Permission needed';
+        } else {
+          _updateStatusMessage = 'Installer opened';
+        }
+      });
+    } on AppUpdateException catch (error) {
+      if (mounted) {
+        setState(() {
+          _downloadingUpdate = false;
+          _errorMessage = error.message;
+          _updateStatusMessage = 'Update failed';
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _downloadingUpdate = false;
+          _errorMessage = 'Update failed: $error';
+          _updateStatusMessage = 'Update failed';
+        });
+      }
+    }
   }
 
   @override
@@ -218,11 +344,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.all(12.0),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600.0),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 22.0, vertical: 16.0),
                   decoration: BoxDecoration(
                     color: const Color(0xE60F172A),
                     borderRadius: BorderRadius.circular(16.0),
@@ -241,6 +367,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   Widget _buildMainMenu() {
+    final ReleaseUpdateInfo? update = _availableUpdate;
+    final String statusText = _updateStatusMessage ?? 'v$_appVersion';
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -248,11 +377,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
           'Light vs Dark',
           style: TextStyle(
             color: Color(0xFFFACC15),
-            fontSize: 28.0,
+            fontSize: 26.0,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 16.0),
+        const SizedBox(height: 12.0),
         Row(
           children: <Widget>[
             Expanded(
@@ -296,7 +425,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 14.0),
+        const SizedBox(height: 10.0),
         Row(
           children: <Widget>[
             Expanded(
@@ -350,8 +479,75 @@ class _LobbyScreenState extends State<LobbyScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 10.0),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    statusText,
+                    key: const Key('lobby_update_status'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: update != null ? const Color(0xFF4ADE80) : const Color(0xFF94A3B8),
+                      fontSize: 12.0,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (_downloadingUpdate) ...<Widget>[
+                    const SizedBox(height: 4.0),
+                    LinearProgressIndicator(
+                      value: _downloadProgress > 0.0 ? _downloadProgress : null,
+                      backgroundColor: const Color(0xFF334155),
+                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF4ADE80)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12.0),
+            SizedBox(
+              height: 48.0,
+              child: update != null
+                  ? ElevatedButton(
+                      key: const Key('btn_download_update'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF16A34A),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14.0),
+                      ),
+                      onPressed: _downloadingUpdate ? null : _downloadAndInstallUpdate,
+                      child: Text(
+                        _downloadingUpdate ? 'Downloading...' : 'Update v${update.version}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    )
+                  : ElevatedButton(
+                      key: const Key('btn_check_update'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF334155),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14.0),
+                      ),
+                      onPressed: _checkingUpdate ? null : () => _checkForUpdates(silentOnError: false),
+                      child: Text(
+                        _checkingUpdate ? 'Checking...' : 'Check Updates',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+            ),
+          ],
+        ),
         if (_errorMessage != null) ...<Widget>[
-          const SizedBox(height: 12.0),
+          const SizedBox(height: 10.0),
           Container(
             key: const Key('lobby_error'),
             width: double.infinity,

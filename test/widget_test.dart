@@ -8,6 +8,8 @@ import 'package:lightvsdark/game/model/battlefield_state.dart';
 import 'package:lightvsdark/game/model/day_phase.dart';
 import 'package:lightvsdark/game/net/online_match_controller.dart';
 import 'package:lightvsdark/game/net/online_room_backend.dart';
+import 'package:lightvsdark/game/update/app_update_models.dart';
+import 'package:lightvsdark/game/update/app_update_service.dart';
 import 'package:lightvsdark/main.dart';
 
 void main() {
@@ -306,4 +308,97 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(wentHome, isTrue);
   });
+
+  testWidgets('lobby shows Update button when newer release exists and triggers download',
+      (WidgetTester tester) async {
+    final InMemoryRoomBackend backend = InMemoryRoomBackend();
+    final _FakeUpdateService updater = _FakeUpdateService(
+      availableUpdate: ReleaseUpdateInfo(
+        version: SemanticVersion.tryParse('1.0.2')!,
+        tagName: 'v1.0.2',
+        apkUrl: 'https://github.com/mattnylyting0bytes/light-vs-dark/releases/download/v1.0.2/app-release.apk',
+        apkName: 'app-release.apk',
+        apkSizeBytes: 50000000,
+        releaseNotes: 'Test update',
+      ),
+    );
+    tester.view.physicalSize = const Size(800, 450);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => unawaited(backend.dispose()));
+
+    await tester.pumpWidget(LightVsDarkApp(roomBackend: backend, updateService: updater));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final Finder updateBtn = find.byKey(const Key('btn_download_update'));
+    expect(updateBtn, findsOneWidget);
+    expect(find.text('Update v1.0.2'), findsOneWidget);
+    expect(tester.getSize(updateBtn).height, greaterThanOrEqualTo(48.0));
+
+    await tester.tap(updateBtn);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(updater.downloadCalls, 1);
+  });
+
+  testWidgets('lobby shows Check Updates button when already up to date',
+      (WidgetTester tester) async {
+    final InMemoryRoomBackend backend = InMemoryRoomBackend();
+    final _FakeUpdateService updater = _FakeUpdateService();
+    tester.view.physicalSize = const Size(800, 450);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => unawaited(backend.dispose()));
+
+    await tester.pumpWidget(LightVsDarkApp(roomBackend: backend, updateService: updater));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final Finder checkBtn = find.byKey(const Key('btn_check_update'));
+    expect(checkBtn, findsOneWidget);
+    expect(tester.getSize(checkBtn).height, greaterThanOrEqualTo(48.0));
+
+    final int checksBefore = updater.checkCalls;
+    await tester.tap(checkBtn);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(updater.checkCalls, checksBefore + 1);
+  });
+}
+
+class _FakeUpdateService implements AppUpdateService {
+  _FakeUpdateService({this.availableUpdate});
+
+  final ReleaseUpdateInfo? availableUpdate;
+  int checkCalls = 0;
+  int downloadCalls = 0;
+
+  @override
+  Future<String> getCurrentVersion() async => '1.0.1';
+
+  @override
+  Future<UpdateCheckResult> checkForUpdate() async {
+    checkCalls++;
+    if (availableUpdate != null) {
+      return UpdateCheckResult(
+        status: UpdateCheckStatus.updateAvailable,
+        currentVersion: '1.0.1',
+        update: availableUpdate,
+      );
+    }
+    return const UpdateCheckResult(
+      status: UpdateCheckStatus.upToDate,
+      currentVersion: '1.0.1',
+    );
+  }
+
+  @override
+  Future<InstallLaunchResult> downloadAndInstall(
+    ReleaseUpdateInfo release, {
+    required void Function(double progress) onProgress,
+  }) async {
+    downloadCalls++;
+    onProgress(0.5);
+    onProgress(1.0);
+    return InstallLaunchResult.launched;
+  }
 }
