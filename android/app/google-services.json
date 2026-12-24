@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "382673654269",
+    "firebase_url": "https://lightvsdark-matt-2026-default-rtdb.firebaseio.com",
+    "project_id": "lightvsdark-matt-2026",
+    "storage_bucket": "lightvsdark-matt-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:382673654269:android:98e356f2c2e9792b3ac994",
+        "android_client_info": {
+          "package_name": "com.example.lightvsdark"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGXsbMTu1vuO33-iQcCSI2XdPltW60KKU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

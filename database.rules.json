@@ -1,0 +1,29 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomCode": {
+        ".read": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid || !data.child('guestUid').exists())",
+        ".write": "auth != null && !data.exists() && newData.child('hostUid').val() === auth.uid",
+        "guestUid": {
+          ".write": "auth != null && root.child('rooms').child($roomCode).exists() && (!data.exists() || data.val() === auth.uid) && newData.val() === auth.uid && root.child('rooms').child($roomCode).child('hostUid').val() !== auth.uid"
+        },
+        "state": {
+          ".write": "auth != null && root.child('rooms').child($roomCode).child('hostUid').val() === auth.uid"
+        },
+        "commands": {
+          "$cmdId": {
+            ".write": "auth != null && !data.exists() && root.child('rooms').child($roomCode).child('guestUid').val() === auth.uid && newData.child('senderUid').val() === auth.uid && (newData.child('type').val() === 'train' || newData.child('type').val() === 'order')"
+          }
+        },
+        "presence": {
+          "light": {
+            ".write": "auth != null && root.child('rooms').child($roomCode).child('hostUid').val() === auth.uid"
+          },
+          "dark": {
+            ".write": "auth != null && root.child('rooms').child($roomCode).child('guestUid').val() === auth.uid"
+          }
+        }
+      }
+    }
+  }
+}
