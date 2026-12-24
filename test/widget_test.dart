@@ -271,4 +271,39 @@ void main() {
     unawaited(guest.dispose());
     await tester.pump(const Duration(milliseconds: 50));
   });
+
+  testWidgets('match over overlay offers both Play Again and Home buttons >= 48 dp',
+      (WidgetTester tester) async {
+    final BattlefieldState state = BattlefieldState.initial();
+    bool wentHome = false;
+    tester.view.physicalSize = const Size(800, 450);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BattlefieldScreen(
+          state: state,
+          onExitToLobby: () => wentHome = true,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    state.dark.castle.takeDamage(1000.0);
+    state.update(0.125);
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final Finder playAgain = find.byKey(const Key('btn_play_again'));
+    final Finder goHome = find.byKey(const Key('btn_go_home'));
+    expect(playAgain, findsOneWidget);
+    expect(goHome, findsOneWidget);
+    expect(tester.getSize(playAgain).height, greaterThanOrEqualTo(48.0));
+    expect(tester.getSize(goHome).height, greaterThanOrEqualTo(48.0));
+
+    await tester.tap(goHome);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(wentHome, isTrue);
+  });
 }

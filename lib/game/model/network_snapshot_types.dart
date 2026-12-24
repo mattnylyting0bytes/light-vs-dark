@@ -11,6 +11,7 @@ class WorkerNetworkState {
     required this.health,
     required this.respawnTimer,
     required this.animationState,
+    this.isSafeInCastle = false,
   });
 
   final String id;
@@ -18,6 +19,7 @@ class WorkerNetworkState {
   final double health;
   final double respawnTimer;
   final UnitAnimationState animationState;
+  final bool isSafeInCastle;
 }
 
 class SoldierNetworkState {

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lightvsdark/game/model/army_order.dart';
 import 'package:lightvsdark/game/model/building.dart';
 import 'package:lightvsdark/game/model/game_constants.dart';
 import 'package:lightvsdark/game/model/kingdom_side.dart';
@@ -16,10 +17,9 @@ void main() {
         expect(kingdom.wheat, GameConstants.startingWheat);
         expect(kingdom.bread, GameConstants.startingBread);
 
-        // 1 castle + 2 houses + 2 mines + 1 farm + 2 bakeries = 8 buildings.
-        expect(kingdom.buildings.length, 8);
+        // 1 castle + 2 mines + 1 farm + 2 bakeries = 6 buildings (castle is home for workers).
+        expect(kingdom.buildings.length, 6);
         expect(_countBuildings(kingdom, BuildingType.castle), 1);
-        expect(_countBuildings(kingdom, BuildingType.house), 2);
         expect(_countBuildings(kingdom, BuildingType.mine), 2);
         expect(_countBuildings(kingdom, BuildingType.farm), 1);
         expect(_countBuildings(kingdom, BuildingType.bakery), 2);
@@ -46,7 +46,8 @@ void main() {
           expect(worker.isAlive, isTrue);
           expect(worker.health, 30.0);
           expect(worker.maxHealth, 30.0);
-          expect(buildingIds.contains(worker.homeBuildingId), isTrue);
+          expect(worker.homeBuildingId, kingdom.castle.id);
+          expect(worker.homeX, kingdom.castle.x);
           expect(buildingIds.contains(worker.workBuildingId), isTrue);
         }
       });
@@ -213,6 +214,41 @@ void main() {
       final int goldBefore = kingdom.gold;
       kingdom.update(5.0);
       expect(kingdom.gold, goldBefore + 20);
+    });
+
+    test('workers retreat to castle, become safe, pause production, and return on defend', () {
+      final KingdomState kingdom = KingdomState.initial(KingdomSide.light);
+      final int startGold = kingdom.gold;
+      final int startWheat = kingdom.wheat;
+      final int startBread = kingdom.bread;
+
+      kingdom.setOrder(ArmyOrder.retreat);
+      kingdom.update(10.0);
+
+      // No resources produced while retreating / sheltered in the castle.
+      expect(kingdom.gold, startGold);
+      expect(kingdom.wheat, startWheat);
+      expect(kingdom.bread, startBread);
+
+      for (final Worker worker in kingdom.workers) {
+        expect(worker.isSafeInCastle, isTrue);
+        expect((worker.x - kingdom.castle.x).abs(),
+            lessThanOrEqualTo(GameConstants.castleSafeRadius));
+        // Safe workers cannot take damage.
+        worker.takeDamage(30.0);
+        expect(worker.isAlive, isTrue);
+        expect(worker.health, worker.maxHealth);
+      }
+
+      // Leaving retreat clears safety immediately and resumes production.
+      kingdom.setOrder(ArmyOrder.defend);
+      for (final Worker worker in kingdom.workers) {
+        expect(worker.isSafeInCastle, isFalse);
+      }
+
+      kingdom.update(5.0);
+      expect(kingdom.gold, startGold + 20);
+      expect(kingdom.bread, startBread + 4);
     });
   });
 

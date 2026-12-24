@@ -341,7 +341,7 @@ class BattlefieldState {
     }
     for (int i = 0; i < kingdom.workers.length; i++) {
       final Worker worker = kingdom.workers[i];
-      if (worker.isAlive) {
+      if (worker.isAlive && !worker.isSafeInCastle) {
         targets.add(_CombatTarget.worker(worker));
       }
     }

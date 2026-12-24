@@ -120,6 +120,28 @@ void main() {
       expect(attacker.health, attacker.maxHealth);
       expect(state.light.castle.health, lessThan(state.light.castle.maxHealth));
     });
+
+    test('retreating workers inside the castle are ignored and undamaged by enemies', () {
+      final BattlefieldState state = BattlefieldState.initial();
+      state.light.setOrder(ArmyOrder.retreat);
+      state.dark.setOrder(ArmyOrder.attack);
+
+      final Worker miner = state.light.workers.first;
+      miner.x = state.light.castle.x;
+      miner.isSafeInCastle = true;
+
+      final Soldier attacker = state.dark.spawnSoldier(
+        SoldierType.swordsman,
+        x: state.light.castle.x + 10.0,
+      );
+
+      state.update(2.0);
+      expect(miner.isAlive, isTrue);
+      expect(miner.health, miner.maxHealth);
+      expect(miner.isSafeInCastle, isTrue);
+      expect(attacker.isAlive, isTrue);
+      expect(state.light.castle.health, lessThan(state.light.castle.maxHealth));
+    });
   });
 
   group('Victory and PracticeBot', () {

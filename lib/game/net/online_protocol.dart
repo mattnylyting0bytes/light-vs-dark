@@ -216,6 +216,7 @@ class GameStateSnapshot {
               health: w.health,
               respawnTimer: w.respawnTimer,
               animationState: w.animationState,
+              isSafeInCastle: w.isSafeInCastle,
             ),
           )
           .toList(growable: false),
@@ -280,6 +281,7 @@ class GameStateSnapshot {
               'health': w.health,
               'respawnTimer': w.respawnTimer,
               'animationState': w.animationState.name,
+              'isSafeInCastle': w.isSafeInCastle,
             },
           )
           .toList(growable: false),
@@ -433,12 +435,16 @@ class GameStateSnapshot {
       final double? respawnTimer = _asNonNegativeDouble(map['respawnTimer']);
       final UnitAnimationState? anim =
           _enumByName(UnitAnimationState.values, map['animationState']);
+      final bool? isSafeInCastle = map['isSafeInCastle'] == null
+          ? false
+          : _asBool(map['isSafeInCastle']);
       if (id == null ||
           x == null ||
           x > GameConstants.worldWidth ||
           health == null ||
           respawnTimer == null ||
-          anim == null) {
+          anim == null ||
+          isSafeInCastle == null) {
         return null;
       }
       result.add(
@@ -448,6 +454,7 @@ class GameStateSnapshot {
           health: health,
           respawnTimer: respawnTimer,
           animationState: anim,
+          isSafeInCastle: isSafeInCastle,
         ),
       );
     }

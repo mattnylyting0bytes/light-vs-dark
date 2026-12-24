@@ -295,6 +295,11 @@ class _BattlefieldRenderComponent extends PositionComponent {
         shelteredCount++;
       }
     }
+    for (int i = 0; i < kingdom.workers.length; i++) {
+      if (kingdom.workers[i].isAlive && kingdom.workers[i].isSafeInCastle) {
+        shelteredCount++;
+      }
+    }
 
     for (int i = 0; i < kingdom.buildings.length; i++) {
       _drawBuilding(
@@ -309,7 +314,7 @@ class _BattlefieldRenderComponent extends PositionComponent {
     final Map<String, int> slotByBuilding = <String, int>{};
     for (int i = 0; i < kingdom.workers.length; i++) {
       final Worker worker = kingdom.workers[i];
-      if (!worker.isAlive) {
+      if (!worker.isAlive || worker.isSafeInCastle) {
         continue;
       }
       final int slot = slotByBuilding[worker.workBuildingId] ?? 0;
@@ -389,27 +394,6 @@ class _BattlefieldRenderComponent extends PositionComponent {
           _drawLabel(canvas, 'IN:$shelteredCount', cx, gy - 60.0);
         }
         _drawLabel(canvas, 'CASTLE', cx, gy + 26.0);
-      case BuildingType.house:
-        final Rect body = Rect.fromLTWH(cx - 22.0, gy - 36.0, 44.0, 36.0);
-        _fillPaint.color = primary;
-        canvas.drawRect(body, _fillPaint);
-        canvas.drawRect(body, _strokePaint);
-
-        final Path roof = Path()
-          ..moveTo(cx - 26.0, gy - 36.0)
-          ..lineTo(cx, gy - 58.0)
-          ..lineTo(cx + 26.0, gy - 36.0)
-          ..close();
-        _fillPaint.color = accent;
-        canvas.drawPath(roof, _fillPaint);
-        canvas.drawPath(roof, _strokePaint);
-
-        _fillPaint.color = windowsLit ? const Color(0xFFFDE047) : const Color(0xFF93C5FD);
-        canvas.drawRect(Rect.fromLTWH(cx - 16.0, gy - 26.0, 8.0, 8.0), _fillPaint);
-
-        _fillPaint.color = trim;
-        canvas.drawRect(Rect.fromLTWH(cx - 4.0, gy - 18.0, 12.0, 18.0), _fillPaint);
-        _drawLabel(canvas, 'HOUSE', cx, gy + 26.0);
       case BuildingType.mine:
         _fillPaint.color = const Color(0xFF57534E);
         canvas.drawRect(Rect.fromLTWH(cx - 26.0, gy - 44.0, 52.0, 44.0), _fillPaint);

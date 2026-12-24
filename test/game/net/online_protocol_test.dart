@@ -134,9 +134,11 @@ void main() {
       final BattlefieldState state = BattlefieldState.initial();
       state.light.spawnSoldier(SoldierType.swordsman, x: 500.0);
       state.light.queueTraining(SoldierType.archer);
+      state.light.workers.first.isSafeInCastle = true;
       state.dark.setOrder(ArmyOrder.attack);
       state.dark.castle.takeDamage(250.0);
       state.update(1.0);
+      state.light.workers.first.isSafeInCastle = true;
 
       final GameStateSnapshot snap = GameStateSnapshot.fromState(
         state,
@@ -152,6 +154,7 @@ void main() {
       expect(parsed.disconnectRemainingSeconds, closeTo(24.5, 1e-6));
       expect(parsed.light.soldiers.length, state.light.soldiers.length);
       expect(parsed.light.trainingQueue, <SoldierType>[SoldierType.archer]);
+      expect(parsed.light.workers.first.isSafeInCastle, isTrue);
       expect(parsed.dark.order, ArmyOrder.attack);
       expect(parsed.dark.castleHealth, closeTo(750.0, 1e-6));
     });

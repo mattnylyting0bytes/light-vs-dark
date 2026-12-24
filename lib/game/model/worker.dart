@@ -46,6 +46,7 @@ class Worker {
   double _health;
   double workTimer = 0.0;
   double respawnTimer = 0.0;
+  bool isSafeInCastle = false;
   UnitAnimationState animationState = UnitAnimationState.idle;
 
   double get health => _health;
@@ -54,7 +55,7 @@ class Worker {
 
   void takeDamage(double amount) {
     GameConstants.validateNonNegativeFinite(amount, 'amount');
-    if (!isAlive) {
+    if (!isAlive || isSafeInCastle) {
       return;
     }
     _health = (_health - amount).clamp(0.0, maxHealth);
@@ -71,6 +72,7 @@ class Worker {
     networkTargetX = null;
     workTimer = 0.0;
     respawnTimer = 0.0;
+    isSafeInCastle = false;
     animationState = UnitAnimationState.idle;
   }
 
@@ -81,6 +83,7 @@ class Worker {
     required double respawnTimer,
     required UnitAnimationState animationState,
     required bool smoothPosition,
+    bool isSafeInCastle = false,
   }) {
     GameConstants.validateNonNegativeFinite(x, 'x');
     GameConstants.validateNonNegativeFinite(health, 'health');
@@ -88,6 +91,7 @@ class Worker {
     _health = health.clamp(0.0, maxHealth);
     this.respawnTimer = respawnTimer;
     this.animationState = animationState;
+    this.isSafeInCastle = isSafeInCastle;
     if (smoothPosition) {
       networkTargetX = x.clamp(0.0, GameConstants.worldWidth);
     } else {

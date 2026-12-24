@@ -42,60 +42,44 @@ class KingdomState {
       x: worldX(120.0),
       maxHealth: GameConstants.castleMaxHealth,
     );
-    final Building house1 = Building(
-      id: '${prefix}_house_1',
-      side: side,
-      type: BuildingType.house,
-      x: worldX(240.0),
-      maxHealth: 1.0,
-    );
-    final Building house2 = Building(
-      id: '${prefix}_house_2',
-      side: side,
-      type: BuildingType.house,
-      x: worldX(320.0),
-      maxHealth: 1.0,
-    );
     final Building mine1 = Building(
       id: '${prefix}_mine_1',
       side: side,
       type: BuildingType.mine,
-      x: worldX(410.0),
+      x: worldX(260.0),
       maxHealth: 1.0,
     );
     final Building mine2 = Building(
       id: '${prefix}_mine_2',
       side: side,
       type: BuildingType.mine,
-      x: worldX(490.0),
+      x: worldX(350.0),
       maxHealth: 1.0,
     );
     final Building farm = Building(
       id: '${prefix}_farm_1',
       side: side,
       type: BuildingType.farm,
-      x: worldX(580.0),
+      x: worldX(450.0),
       maxHealth: 1.0,
     );
     final Building bakery1 = Building(
       id: '${prefix}_bakery_1',
       side: side,
       type: BuildingType.bakery,
-      x: worldX(670.0),
+      x: worldX(550.0),
       maxHealth: 1.0,
     );
     final Building bakery2 = Building(
       id: '${prefix}_bakery_2',
       side: side,
       type: BuildingType.bakery,
-      x: worldX(750.0),
+      x: worldX(640.0),
       maxHealth: 1.0,
     );
 
     final List<Building> buildings = <Building>[
       castle,
-      house1,
-      house2,
       mine1,
       mine2,
       farm,
@@ -108,72 +92,72 @@ class KingdomState {
         id: '${prefix}_miner_1',
         side: side,
         role: WorkerRole.miner,
-        homeBuildingId: house1.id,
+        homeBuildingId: castle.id,
         workBuildingId: mine1.id,
-        homeX: house1.x,
+        homeX: castle.x,
         workX: mine1.x,
       ),
       Worker(
         id: '${prefix}_miner_2',
         side: side,
         role: WorkerRole.miner,
-        homeBuildingId: house2.id,
+        homeBuildingId: castle.id,
         workBuildingId: mine2.id,
-        homeX: house2.x,
+        homeX: castle.x,
         workX: mine2.x,
       ),
       Worker(
         id: '${prefix}_farmer_1',
         side: side,
         role: WorkerRole.farmer,
-        homeBuildingId: house1.id,
+        homeBuildingId: castle.id,
         workBuildingId: farm.id,
-        homeX: house1.x,
+        homeX: castle.x,
         workX: farm.x,
       ),
       Worker(
         id: '${prefix}_farmer_2',
         side: side,
         role: WorkerRole.farmer,
-        homeBuildingId: house2.id,
+        homeBuildingId: castle.id,
         workBuildingId: farm.id,
-        homeX: house2.x,
+        homeX: castle.x,
         workX: farm.x,
       ),
       Worker(
         id: '${prefix}_baker_1',
         side: side,
         role: WorkerRole.baker,
-        homeBuildingId: house1.id,
+        homeBuildingId: castle.id,
         workBuildingId: bakery1.id,
-        homeX: house1.x,
+        homeX: castle.x,
         workX: bakery1.x,
       ),
       Worker(
         id: '${prefix}_baker_2',
         side: side,
         role: WorkerRole.baker,
-        homeBuildingId: house2.id,
+        homeBuildingId: castle.id,
         workBuildingId: bakery1.id,
-        homeX: house2.x,
+        homeX: castle.x,
         workX: bakery1.x,
       ),
       Worker(
         id: '${prefix}_baker_3',
         side: side,
         role: WorkerRole.baker,
-        homeBuildingId: house1.id,
+        homeBuildingId: castle.id,
         workBuildingId: bakery2.id,
-        homeX: house1.x,
+        homeX: castle.x,
         workX: bakery2.x,
       ),
       Worker(
         id: '${prefix}_baker_4',
         side: side,
         role: WorkerRole.baker,
-        homeBuildingId: house2.id,
+        homeBuildingId: castle.id,
         workBuildingId: bakery2.id,
-        homeX: house2.x,
+        homeX: castle.x,
         workX: bakery2.x,
       ),
     ];
@@ -262,6 +246,9 @@ class KingdomState {
       for (int i = 0; i < _soldiers.length; i++) {
         _soldiers[i].isSafeInCastle = false;
       }
+      for (int i = 0; i < _workers.length; i++) {
+        _workers[i].isSafeInCastle = false;
+      }
     }
   }
 
@@ -308,6 +295,7 @@ class KingdomState {
           respawnTimer: ws.respawnTimer,
           animationState: ws.animationState,
           smoothPosition: smoothPositions,
+          isSafeInCastle: ws.isSafeInCastle,
         );
       }
     }
@@ -371,7 +359,9 @@ class KingdomState {
 
   /// Advances one small simulation step for workers, resources, and castle training.
   void stepEconomyAndTraining(double step) {
-    // Pass 1: Respawn timers, movement back to workplace, and work timer advance (O(N)).
+    final bool retreating = order == ArmyOrder.retreat;
+
+    // Pass 1: Respawn timers, movement (retreat to castle or return to work), and work timer (O(N)).
     for (int i = 0; i < _workers.length; i++) {
       final Worker worker = _workers[i];
       if (!worker.isAlive) {
@@ -383,6 +373,21 @@ class KingdomState {
         continue;
       }
 
+      if (retreating) {
+        final double diff = castle.x - worker.x;
+        final double maxMove = GameConstants.workerWalkSpeed * step;
+        final bool moving = diff.abs() > 1e-4;
+        if (diff.abs() <= maxMove) {
+          worker.x = castle.x;
+        } else {
+          worker.x += diff.sign * maxMove;
+        }
+        worker.isSafeInCastle = (worker.x - castle.x).abs() <= GameConstants.castleSafeRadius;
+        worker.animationState = moving ? UnitAnimationState.walk : UnitAnimationState.idle;
+        continue;
+      }
+
+      worker.isSafeInCastle = false;
       final bool walking = worker.x != worker.workX;
       if (walking) {
         final double diff = worker.workX - worker.x;
@@ -406,7 +411,7 @@ class KingdomState {
     // Pass 2: Produce gold and wheat before bakers consume wheat (deterministic, O(N)).
     for (int i = 0; i < _workers.length; i++) {
       final Worker worker = _workers[i];
-      if (!worker.isAlive) {
+      if (!worker.isAlive || retreating || worker.isSafeInCastle) {
         continue;
       }
       if (worker.role == WorkerRole.miner) {
@@ -429,7 +434,10 @@ class KingdomState {
     // Pass 3: Bakers convert available wheat into bread without backlog bursts (O(N)).
     for (int i = 0; i < _workers.length; i++) {
       final Worker worker = _workers[i];
-      if (!worker.isAlive || worker.role != WorkerRole.baker) {
+      if (!worker.isAlive ||
+          retreating ||
+          worker.isSafeInCastle ||
+          worker.role != WorkerRole.baker) {
         continue;
       }
       if (worker.workTimer + GameConstants.timingEpsilon >=

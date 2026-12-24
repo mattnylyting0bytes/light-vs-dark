@@ -1,8 +1,8 @@
 import 'game_constants.dart';
 import 'kingdom_side.dart';
 
-/// The five building types present in each kingdom.
-enum BuildingType { castle, house, mine, farm, bakery }
+/// The four building types present in each kingdom (workers live in the castle).
+enum BuildingType { castle, mine, farm, bakery }
 
 /// Represents a kingdom building on the 2D battlefield.
 ///

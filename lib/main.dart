@@ -248,10 +248,8 @@ class _BattlefieldScreenState extends State<BattlefieldScreen> {
                           winner: _state.winner!,
                           localSide: _localSide,
                           endedByDisconnect: online?.endedByDisconnect ?? false,
-                          actionLabel: online != null ? 'Back to Lobby' : 'Play Again',
-                          onAction: online != null
-                              ? (widget.onExitToLobby ?? _restartMatch)
-                              : _restartMatch,
+                          onPlayAgain: online == null ? _restartMatch : null,
+                          onGoHome: widget.onExitToLobby,
                         ),
                     ],
                   );
@@ -302,15 +300,15 @@ class _MatchOverOverlay extends StatelessWidget {
     required this.winner,
     required this.localSide,
     required this.endedByDisconnect,
-    required this.actionLabel,
-    required this.onAction,
+    this.onPlayAgain,
+    this.onGoHome,
   });
 
   final KingdomSide winner;
   final KingdomSide localSide;
   final bool endedByDisconnect;
-  final String actionLabel;
-  final VoidCallback onAction;
+  final VoidCallback? onPlayAgain;
+  final VoidCallback? onGoHome;
 
   @override
   Widget build(BuildContext context) {
@@ -349,21 +347,46 @@ class _MatchOverOverlay extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 16.0),
-              SizedBox(
-                height: 48.0,
-                child: ElevatedButton(
-                  key: const Key('btn_play_again'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0284C7),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  ),
-                  onPressed: onAction,
-                  child: Text(
-                    actionLabel,
-                    style: const TextStyle(fontSize: 15.0, fontWeight: FontWeight.w700),
-                  ),
-                ),
+              Wrap(
+                spacing: 12.0,
+                runSpacing: 8.0,
+                alignment: WrapAlignment.center,
+                children: <Widget>[
+                  if (onPlayAgain != null)
+                    SizedBox(
+                      height: 48.0,
+                      child: ElevatedButton(
+                        key: const Key('btn_play_again'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0284C7),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        ),
+                        onPressed: onPlayAgain,
+                        child: const Text(
+                          'Play Again',
+                          style: TextStyle(fontSize: 15.0, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  if (onGoHome != null)
+                    SizedBox(
+                      height: 48.0,
+                      child: ElevatedButton(
+                        key: const Key('btn_go_home'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF475569),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        ),
+                        onPressed: onGoHome,
+                        child: const Text(
+                          'Home',
+                          style: TextStyle(fontSize: 15.0, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
